@@ -19,6 +19,7 @@ header{background:var(--blue);color:#fff;padding:calc(8px + env(safe-area-inset-
 .qrow{display:flex;gap:8px;margin-top:4px}.qrow input{flex:1;height:52px;border:0;border-radius:10px;padding:0 14px;background:#fff;color:#172033;font-size:18px}.qrow input::placeholder{color:#68728a}
 .qrow button{background:var(--plus);color:#1b1206;font-weight:700;border-radius:10px;padding:0 16px}
 #guess{font-size:15px;color:#fff}#guess:not(:empty){margin-top:8px}
+#freq{display:flex;flex-wrap:wrap;gap:8px}#freq:not(:empty){margin-top:10px}#freq button{border:1px solid #7f9cc6;border-radius:10px;padding:0 12px;font-size:16px;color:#fff}.look{margin-top:8px;font-size:16px;color:#fff}
 body:not([data-v=mois]) #sum,body:not([data-v=mois]) #quick,body[data-v=reg] .month,body[data-v=reg] header{display:none}
 body[data-v=reg] main{padding-top:calc(16px + env(safe-area-inset-top))}
 body[data-v=start] header,body[data-v=start] nav{display:none}

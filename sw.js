@@ -1,4 +1,4 @@
-const V='nc-3',F=['./','index.html','style.css','config.js','app.js','qrcode.js','gabarito.woff2','manifest.webmanifest','icon-192.png','icon-512.png'];
+const V='nc-4',F=['./','index.html','style.css','config.js','app.js','qrcode.js','gabarito.woff2','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 // Le domaine peut héberger d'autres applis : on ne touche qu'à nos propres caches.
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('nc-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));

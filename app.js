@@ -81,11 +81,22 @@ function render(){
  $('mname').textContent=mlabel(month).replace(/^./,x=>x.toUpperCase());
  const l=ops(month),inn=sum(l,o=>o.k=='r'),out=sum(l,o=>o.k=='d'),sav=sum(l,o=>o.k=='g');
  $('sum').innerHTML=`<p>${inn-out-sav<0?'Il manque':'Il vous reste'}</p><p class="left num">${eur(Math.abs(inn-out-sav))}</p><p class="inout"><span>Entré <b class="num">${eur(inn)}</b></span><span>Dépensé <b class="num">${eur(out)}</b></span>${sav?`<span>Épargné <b class="num">${eur(sav)}</b></span>`:''}</p>`;
+ $('sum').insertAdjacentHTML('beforeend',outlook(inn-out-sav,inn));paintFreq();
  $('main').innerHTML=({mois:vMois,ops:vOps,bilan:vBilan,reg:vReg,start:vStart})[view](l,inn,out)}
+// Ce qui doit encore tomber ce mois-ci (loyer, salaire…), pour ne pas dépenser l'argent des charges.
+function outlook(left,inn){const now=today(),m=now.slice(0,7);if(month!=m)return'';const w=all('rec').filter(r=>r.from<=m&&!R['r-'+r.id+'-'+m]),o=sum(w,r=>r.k!='r'),i=sum(w,r=>r.k=='r');if(!inn&&!i)return'';
+ const[y,k]=m.split('-').map(Number),days=new Date(y,k,0).getDate()-now.slice(8)+1,free=left+i-o,bits=[o&&eur(o)+' de charges',i&&eur(i)+" d'entrées"].filter(Boolean);
+ if(!bits.length&&(free<=0||days<7))return'';return`<p class="look">${bits.length?'Encore à venir : '+bits.join(' et ')+'. ':''}${bits.length?(free>=0?`Après ça, il vous restera ${eur(free)}. `:`Il manquera ${eur(-free)}.`):''}${free>0&&days>6?`Cela fait environ <b class="num">${eur(Math.floor(free/days/100)*100)}</b> par jour jusqu'à la fin du mois.`:''}</p>`}
+// Les dépenses notées souvent deviennent des boutons : il ne reste que le montant à taper.
+function paintFreq(){const lim=new Date();lim.setDate(lim.getDate()-27);const d=iso(lim),n={};all('op').forEach(o=>{if(o.k=='d'&&!o.r&&o.dt>=d&&o.n&&!/\d/.test(o.n)){const k=norm(o.n);(n[k]=n[k]||{c:0,n:o.n}).c++}});
+ $('freq').innerHTML=Object.values(n).filter(x=>x.c>1).sort((a,b)=>b.c-a.c).slice(0,3).map(x=>`<button type="button" data-a="freq" data-n="${esc(x.n)}">${esc(x.n)}</button>`).join('')}
+let showAll=false;
 function vMois(l){
+ const live=c=>c.b||l.some(o=>o.c==c.id&&o.k=='d'),dc=cats().filter(c=>secOf(c)?.k=='d'),idle=dc.filter(c=>!live(c)).length,fresh=idle==dc.length,every=showAll||fresh;
  const known=new Set(cats().map(c=>c.id)),orphan=sum(l,o=>o.k=='d'&&!known.has(o.c)),anyB=cats().some(c=>c.b);
  return(anyB?'':`<section><h2>Donnez un budget à vos enveloppes</h2><p class="soft">Touchez une enveloppe et indiquez le montant du mois. Un billet en dépasse et descend au fil des dépenses.</p></section>`)
- +secs().filter(s=>s.k=='d').map(s=>{const cs=cats(s.id),b=cs.reduce((x,c)=>x+c.b,0),d=sum(l,o=>o.k=='d'&&cs.some(c=>c.id==o.c));return`<section><div class="sh"><h2>${esc(s.n)}</h2><span class="soft num">${eur(d)}${b?' sur '+eur(b):''}</span></div><div class="envs">${cs.map(c=>envelope(c,l,COL[s.c])).join('')}</div>${cs.length?'':`<button class="link" data-a="cat" data-s="${esc(s.id)}">Ajouter une catégorie</button>`}</section>`}).join('')
+ +secs().filter(s=>s.k=='d').map(s=>{const cs=cats(s.id).filter(c=>every||live(c));if(!cs.length&&cats(s.id).length)return'';const b=cs.reduce((x,c)=>x+c.b,0),d=sum(l,o=>o.k=='d'&&cs.some(c=>c.id==o.c));return`<section><div class="sh"><h2>${esc(s.n)}</h2><span class="soft num">${eur(d)}${b?' sur '+eur(b):''}</span></div><div class="envs">${cs.map(c=>envelope(c,l,COL[s.c])).join('')}</div>${cs.length?'':`<button class="link" data-a="cat" data-s="${esc(s.id)}">Ajouter une catégorie</button>`}</section>`}).join('')
+ +(idle&&!fresh?`<section><button class="btn alt" data-a="allEnv">${showAll?'Masquer les enveloppes vides':idle>1?`Voir les ${idle} enveloppes vides`:"Voir l'enveloppe vide"}</button></section>`:'')
  +(orphan?`<section><p>Sans catégorie : <b class="num">${eur(orphan)}</b>. <button class="link" data-a="orphans">Les ranger</button></p></section>`:'')
  +`<section><div class="sh"><h2>Nos projets</h2><button class="link" data-a="goal">Ajouter un projet</button></div>${all('goal').map(g=>{const v=g.s0+sum(ops(),o=>o.k=='g'&&o.g==g.id),p=Math.min(100,g.a?v/g.a*100:0);return`<button class="goal" data-a="goalOpen" data-id="${esc(g.id)}"><span class="gl"><b>${esc(g.e)} ${esc(g.n)}</b><span class="num">${eur(v)} sur ${eur(g.a)}</span></span><span class="bar"><i style="width:${p}%"></i></span></button>`}).join('')||'<p class="soft">Vacances, voiture, imprévus : fixez un montant et mettez de côté petit à petit.</p>'}</section>
  <section><div class="sh"><h2>Dernières opérations</h2>${l.length?'<button class="link" data-a="go" data-v="ops">Tout voir</button>':''}</div>${l.length?`<div class="list">${l.slice(0,5).map(opRow).join('')}</div>`:'<p class="soft">Rien de noté ce mois-ci. Écrivez par exemple « 12 pizza » en haut de l\'écran.</p>'}</section>`}
@@ -134,9 +145,10 @@ function opSheet(o,isNew){F={kind:'op',isNew,o:{...o},touched:!isNew};const N=na
 function paintCats(){const o=F.o;document.querySelectorAll('#k button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==o.k));
  $('cs').innerHTML=o.k=='g'?`<p class="cg">Projet</p><div class="cats" style="--c:${COL[4]}">${all('goal').map(g=>`<button type="button" data-a="g" data-id="${esc(g.id)}" aria-pressed="${o.g==g.id}">${esc(g.e)} ${esc(g.n)}</button>`).join('')}</div>`:secs().filter(s=>s.k==o.k).map(s=>`<p class="cg">${esc(s.n)}</p><div class="cats" style="--c:${COL[s.c]}">${cats(s.id).map(c=>`<button type="button" data-a="c" data-id="${esc(c.id)}" aria-pressed="${o.c==c.id}">${esc(c.e)} ${esc(c.n)}</button>`).join('')}</div>`).join('')}
 const blank=x=>({id:uid(),t:'op',k:'d',a:0,c:'',g:'',n:'',w:me,dt:month==today().slice(0,7)?today():month+'-01',...x});
+function avg(c){const ms=[1,2,3].map(n=>shift(today().slice(0,7),-n)).filter(m=>ops(m).length);if(!ms.length)return'';const v=Math.round(ms.reduce((t,m)=>t+sum(ops(m),o=>o.k=='d'&&o.c==c.id),0)/ms.length/100);return v?`<button type="button" class="link" data-a="useAvg" data-v="${v}">Vous dépensez environ ${eur(v*100)} par mois. Utiliser ce montant</button>`:''}
 function catSheet(id,s){const c=id?R[id]:{id:'c-'+uid(),t:'cat',n:'',e:'🏷️',s,o:99,b:0};F={kind:'cat',o:c};const inc=R[c.s]?.k=='r';
  open(`<form id="sf">${head(id?'Modifier la catégorie':'Nouvelle catégorie')}<div class="two" style="grid-template-columns:84px 1fr"><label class="f">Icône<input id="ce" value="${esc(c.e)}" maxlength="8"></label><label class="f">Nom<input id="cn" value="${esc(c.n)}" required maxlength="30"></label></div>
- ${inc?'':`<label class="f">Budget par mois, en euros (facultatif)<input id="cb" inputmode="decimal" value="${val(c.b)}" placeholder="Pas de budget"></label>`}
+ ${inc?'':`<label class="f">Budget par mois, en euros (facultatif)<input id="cb" inputmode="decimal" value="${val(c.b)}" placeholder="Pas de budget"></label>${avg(c)}`}
  <label class="f">Section<select id="cs2">${secs().filter(x=>x.k==(R[c.s]?.k||'d')).map(x=>`<option value="${esc(x.id)}" ${x.id==c.s?'selected':''}>${esc(x.n)}</option>`).join('')}</select></label><p class="bad" id="err" role="alert"></p><button class="btn">${id?'Enregistrer':'Ajouter la catégorie'}</button>${id?'<button type="button" class="btn del" data-a="delCat">Supprimer la catégorie</button>':''}</form>`)}
 function secSheet(id){const s=id?R[id]:{id:'s-'+uid(),t:'sec',n:'',c:6,k:'d',o:Math.max(0,...secs().map(x=>x.o))+1};F={kind:'sec',o:{...s}};
  open(`<form id="sf">${head(id?'Modifier la section':'Nouvelle section')}<label class="f">Nom<input id="cn" value="${esc(s.n)}" required maxlength="30" placeholder="Ex. : Voiture, Projets pro…"></label>${id?'':`<p class="f">Elle regroupe</p><div class="seg"><button type="button" data-a="sk" data-k="d" aria-pressed="true">Des dépenses</button><button type="button" data-a="sk" data-k="r" aria-pressed="false">Des entrées</button></div>`}
@@ -152,6 +164,7 @@ function delUndo(msg,ids){const old=ids.map(i=>({...R[i]}));del(...ids);close();
 const A={
  prev(){month=shift(month,-1);render()},next(){month=shift(month,1);render()},
  go(b){view=b.dataset.v;q=fcat='';render();scrollTo(0,0)},add(){opSheet(blank(),true)},close,
+ allEnv(){showAll=!showAll;render()},freq(b){const i=$('q');i.value=' '+b.dataset.n;i.focus();i.setSelectionRange(0,0)},useAvg(b){$('cb').value=b.dataset.v},
  edit(b){opSheet(R[b.dataset.id])},
  k(b){F.o.k=b.dataset.k;F.o.c='';F.touched=false;if(F.o.k=='g')F.o.g=F.o.g||all('goal')[0]?.id;else F.o.c=guessCat($('note').value,F.o.k)||'';paintCats()},
  c(b){F.o.c=b.dataset.id;F.touched=true;paintCats()},g(b){F.o.g=b.dataset.id;paintCats()},
@@ -182,6 +195,8 @@ const A={
 };
 async function doJoin(c){c=fmtCode(c);if(!c)return joinErr('Ce code est incomplet. Copiez-le en entier.');if(!navigator.onLine)return joinErr('Il faut du réseau la première fois. Réessayez une fois connecté.');
  const n=await pullAll(c).catch(()=>-1);if(n<0)return joinErr('Le partage ne répond pas. Réessayez dans un instant.');if(!n)return joinErr("Aucun compte avec ce code. Vérifiez-le, et que l'autre téléphone a bien du réseau.");
+ // Si chacun avait commencé de son côté, les prénoms peuvent être dans l'ordre inverse : on remet les dépenses au bon nom.
+ if(R.set){const s=await remoteSet(c).catch(()=>null);if(s){const L=R.set,x=norm;if(x(L.a)!=x(s.a)&&(x(L.a)==x(s.b)||x(L.b)==x(s.a))){const f=[...all('op'),...all('rec')].filter(o=>o.w!='c');if(f.length)put(...f.map(o=>({id:o.id,w:o.w=='a'?'b':'a'})))}R.set=s;persist([s],false)}}
  code=c;ls.set('nc-code',c);ls.set('nc-cur',null);if(!R.set){R=seed();const rows=Object.values(R);persist(rows,false)}else{const rows=Object.values(R);rows.forEach(r=>dirty.add(r.id));persist(rows,true)}
  await sync();pendingCode='';history.replaceState(null,'',location.pathname+location.search);close();
  const N=names();open(`${head('Comptes reliés')}<p>Ce téléphone est celui de</p><button class="btn" data-a="iam" data-w="a">${esc(N.a)}</button><button class="btn" data-a="iam" data-w="b">${esc(N.b)}</button>`);view='mois';render()}
@@ -225,16 +240,18 @@ async function enc(k,o){const iv=crypto.getRandomValues(new Uint8Array(12)),d=ne
 async function dec(k,s){const r=un64(s);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:r.slice(0,12)},k,r.slice(12))))}
 async function rpc(fn,body){const r=await fetch(CLOUD.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(r.status+' '+await r.text());return r.json()}
 const pullAll=async c=>(await rpc('nc_pull',{p_room:(await keys(c)).room,p_since:0})).length;
-async function take(k,rows){const got=[];for(const x of rows){let o;try{o=await dec(k,x.data)}catch{continue}if(o.id!==x.id)continue;const l=R[o.id];if(!l||o.u>=l.u){R[o.id]=o;got.push(o)}}
+async function remoteSet(c){const{room,key}=await keys(c);for(let cur=0;;){const rows=await rpc('nc_pull',{p_room:room,p_since:cur}),x=rows.find(r=>r.id=='set');if(x)return dec(key,x.data);if(rows.length<500)return null;cur=rows.at(-1).seq}}
+let news=[];
+async function take(k,rows){const got=[];for(const x of rows){let o;try{o=await dec(k,x.data)}catch{continue}if(o.id!==x.id)continue;const l=R[o.id];if(!l||o.u>=l.u){if(!l&&o.t=='op'&&!o.d&&!o.r)news.push(o);R[o.id]=o;got.push(o)}}
  if(got.length){persist(got,false);const t=dbh?.transaction('d','readwrite');got.forEach(o=>{dirty.delete(o.id);t?.objectStore('d').delete(o.id)})}return got.length}
-async function sync(){if(!CLOUD.url||!code||demo||!navigator.onLine)return paintSync();if(busy){again=true;return}busy=true;let ch=0;
+async function sync(){if(!CLOUD.url||!code||demo||!navigator.onLine)return paintSync();if(busy){again=true;return}busy=true;let ch=0;const first=!+ls.get('nc-cur');news=[];
  try{const{room,key}=await keys(code);
   for(;;){const cur=+ls.get('nc-cur')||0,rows=await rpc('nc_pull',{p_room:room,p_since:cur});if(!rows.length)break;ch+=await take(key,rows);ls.set('nc-cur',rows.at(-1).seq);if(rows.length<500)break}
   while(dirty.size){const b=[...dirty].slice(0,200).map(i=>R[i]).filter(Boolean);if(!b.length){dirty.clear();break}
    const sent=await Promise.all(b.map(async o=>({id:o.id,u:o.u,data:await enc(key,o)})));const newer=await rpc('nc_push',{p_room:room,p_rows:sent});
    const t=dbh?.transaction('d','readwrite');b.forEach(o=>{if(R[o.id].u==o.u){dirty.delete(o.id);t?.objectStore('d').delete(o.id)}});ch+=await take(key,newer)}
   syncErr=false}catch(e){syncErr=true;console.warn('partage',e)}
- busy=false;if(ch&&!sheet.open&&!/^(q|search|na|nb)$/.test(document.activeElement?.id||''))render();else if(ch)stale=true;paintSync();if(again){again=false;sync()}}
+ busy=false;if(ch&&!sheet.open&&!/^(q|search|na|nb)$/.test(document.activeElement?.id||''))render();else if(ch)stale=true;paintSync();if(news.length&&!first){const w=names()[me=='a'?'b':'a'],o=news[0];toast(news.length==1?`${w} a noté : ${o.n||cat(o.c)?.n||'opération'}, ${eur(o.a)}`:`${w} a noté ${news.length} opérations`)}if(again){again=false;sync()}}
 let stale=false;sheet.addEventListener('close',()=>{if(stale){stale=false;render()}});
 const paintSync=()=>{const e=$('syn');if(e)e.textContent=syncText()};
 const later=()=>{clearTimeout(timer);timer=setTimeout(sync,1200)};
@@ -254,5 +271,5 @@ function boot2(){if(!R.set){view='start';render();return}if(view=='start')view='
 function hash(){const h=location.hash;if(h.startsWith('#rejoindre=')){pendingCode=fmtCode(h);if(R.set&&pendingCode&&pendingCode!=code)A.join()}if(h=='#ajouter'&&R.set){history.replaceState(null,'',location.pathname);A.add()}}
 addEventListener('hashchange',()=>{hash();if(!R.set)render()});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(view=='reg')render()});
-if('serviceWorker'in navigator&&!window.claude&&location.protocol!='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&!window.claude&&location.protocol!='file:'){const had=!!navigator.serviceWorker.controller;let upd=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{upd=had});document.addEventListener('visibilitychange',()=>{if(document.hidden&&upd&&!sheet.open&&!$('q').value)location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}
 load().then(()=>{if(location.hash.startsWith("#rejoindre="))pendingCode=fmtCode(location.hash);boot2();hash()});
