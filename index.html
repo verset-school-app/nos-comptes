@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nos Comptes</title>
+<meta name="claude:search" content="Application de budget pour un couple. On note une dépense ou une entrée d'argent en une phrase, l'application la range dans une enveloppe et montre ce qu'il reste. Sections, catégories, charges mensuelles, projets d'épargne et bilan, en français, avec des enveloppes colorées.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c3d6e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nos Comptes">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="demo" hidden>Données d'exemple, rien n'est enregistré dans vos comptes. <button data-a="quitDemo">Quitter l'exemple</button></div>
+<header id="head">
+  <div class="month"><button data-a="prev" aria-label="Mois précédent">‹</button><h1 id="mname"></h1><button data-a="next" aria-label="Mois suivant">›</button></div>
+  <div id="sum"></div>
+  <form id="quick" autocomplete="off">
+    <label for="q">Notez comme vous parlez</label>
+    <div class="qrow"><input id="q" enterkeyhint="done" placeholder="45,90 courses Leclerc"><button>Ajouter</button></div>
+    <p id="guess" aria-live="polite"></p>
+  </form>
+</header>
+<main id="main"></main>
+<nav id="nav">
+  <button data-a="go" data-v="mois">Mois</button>
+  <button data-a="go" data-v="ops">Opérations</button>
+  <button data-a="add" class="plus" aria-label="Ajouter une opération">+</button>
+  <button data-a="go" data-v="bilan">Bilan</button>
+  <button data-a="go" data-v="reg">Réglages</button>
+</nav>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="qrcode.js"></script><script src="config.js"></script><script src="app.js"></script>
+</body></html>
